@@ -18,8 +18,9 @@ spread();
 shelf();
 services();
 printer();
-const field = document.getElementById('ledger');
-if (field) lens(field);
+const field = document.getElementById('ledger'), phone = matchMedia('(max-width:900px)');
+if (field && !phone.matches) lens(field);
+else if (field) phone.addEventListener('change', () => lens(field), { once: true });
 });
 function menu() {
 const b = document.querySelector('.menu'), n = document.getElementById('nav');
@@ -86,7 +87,10 @@ document.getElementById(x.getAttribute('aria-controls')).hidden = !on;
 if (focus) t.focus();
 };
 tabs.forEach((t, i) => {
-t.onclick = () => pick(t);
+t.onclick = () => {
+pick(t);
+if (t.getBoundingClientRect().top < 0) t.scrollIntoView();   // an answer above it has just closed
+};
 t.onkeydown = e => {
 const d = { ArrowRight: RTL ? -1 : 1, ArrowDown: 1, ArrowLeft: RTL ? 1 : -1, ArrowUp: -1 }[e.key];
 if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length], true); }
@@ -123,8 +127,19 @@ show();
 addEventListener('hashchange', () => { box.classList.add('swap'); show(true); });
 }
 function services() {
-const a = document.querySelector('.groups a[aria-current]'), ul = a && a.closest('ul');
-if (ul && ul.scrollWidth > ul.clientWidth) ul.scrollLeft += a.getBoundingClientRect().left - ul.getBoundingClientRect().left - (ul.clientWidth - a.offsetWidth) / 2;
+const phone = matchMedia('(max-width:640px)'), here = document.getElementById(location.hash.slice(1));
+document.querySelectorAll('.svclist .g').forEach(g => {
+const h = g.querySelector('h2'), b = document.createElement('button');
+b.type = 'button';
+b.setAttribute('aria-expanded', g.classList.toggle('on', !!here && g.contains(here)));
+b.onclick = () => b.setAttribute('aria-expanded', g.classList.toggle('on'));
+const fit = () => {
+if (phone.matches) { b.append(...h.childNodes); h.append(b); } else if (b.isConnected) b.replaceWith(...b.childNodes);
+};
+phone.addEventListener('change', fit);
+fit();
+if (phone.matches && g.contains(here)) here.scrollIntoView({ behavior: 'instant' });
+});
 }
 function explore() {
 const box = document.querySelector('.xpl');
