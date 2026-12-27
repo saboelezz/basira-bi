@@ -18,7 +18,7 @@ spread();
 shelf();
 services();
 printer();
-const field = document.getElementById('ledger'), phone = matchMedia('(max-width:900px)');
+const field = document.getElementById('ledger'), phone = matchMedia('(max-width:640px),(max-width:900px) and (max-height:500px)');
 if (field && !phone.matches) lens(field);
 else if (field) phone.addEventListener('change', () => lens(field), { once: true });
 });
@@ -256,7 +256,7 @@ const glass = document.createElement('div'), ring = document.createElement('div'
 glass.className = 'glass'; ring.className = 'rim';
 glass.setAttribute('aria-hidden', 'true'); glass.inert = true; ring.setAttribute('aria-hidden', 'true');
 hero.append(glass, ring);
-let W, H, R, pos = null, spots = {}, scene = 'books', paused = still, step = 0, stepAt = 0, visible = true, pointer = null, pointerAt = -1e9;
+let W, H, R, pos = null, spots = {}, scene = 'books', paused = still, step = 0, stepAt = 0, visible = true, pointer = null, pointerAt = -1e9, held = null;
 function ledger(c, w, h, colour) {
 const dpr = Math.min(devicePixelRatio || 1, 2), x = c.getContext('2d'), cx = w > 900 ? w * (RTL ? .265 : .735) : w / 2;
 c.width = w * dpr; c.height = h * dpr;
@@ -332,14 +332,14 @@ if (W) setup();
 }
 function frame(t) {
 if (visible && pos) {
-const guided = pointer && t - pointerAt < 6000;
+const guided = pointer && (held || t - pointerAt < 6000);
 if (paused) stepAt = t;
 else if (t - stepAt > 2600) {  // the view changes by itself, also while a visitor moves the circle
 stepAt = t;
 if (++step >= spots[scene].length) turn(scene === 'books' ? 'plan' : 'books');
 }
 const goal = guided ? pointer : paused ? pos : spots[scene][step];
-const ease = still ? 1 : guided ? .18 : .05, dx = goal.x - pos.x, dy = goal.y - pos.y;
+const ease = still || held ? 1 : guided ? .18 : .05, dx = goal.x - pos.x, dy = goal.y - pos.y;
 if (Math.abs(dx) + Math.abs(dy) > .3) { pos.x += dx * ease; pos.y += dy * ease; draw(); }
 }
 requestAnimationFrame(frame);
@@ -362,8 +362,22 @@ pointer = { x: e.clientX - b.left, y };
 pointerAt = performance.now();
 };
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') follow(e); }, { passive: true });
-hero.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') follow(e); }, { passive: true });
-document.documentElement.addEventListener('pointerleave', () => { pointer = null; });
+document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') pointer = null; });
+document.addEventListener('touchstart', e => {
+const f = e.touches[0], r = ring.getBoundingClientRect();
+held = null;
+if (e.touches.length > 1 || !pos || Math.hypot(f.clientX - r.left - R, f.clientY - r.top - R) > r.width / 2) return;
+held = { x: pos.x - f.clientX, y: pos.y - f.clientY };
+pointer = { ...pos };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+if (!held) return;
+if (e.cancelable) e.preventDefault();
+const f = e.touches[0];
+pointer = { x: Math.max(0, Math.min(W, f.clientX + held.x)), y: Math.max(0, Math.min(H, f.clientY + held.y)) };
+}, { passive: false });
+['touchend', 'touchcancel'].forEach(n => document.addEventListener(n, () => { if (held) { held = null; pointerAt = performance.now(); } }));
+document.addEventListener('contextmenu', e => { if (held) e.preventDefault(); });
 Promise.all([document.fonts.load(FONT), document.fonts.ready]).catch(() => {}).then(() => {
 turn('books'); setup();
 let w = W, h = H;
